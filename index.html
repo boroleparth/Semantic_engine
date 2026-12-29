@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VIHAAN · Story studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;color:#17263d;font:16px/1.5 Arial,sans-serif}
+main,nav{width:min(1140px,92%);margin:auto}header{background:#14243c;color:white;padding:15px 0}
+nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+strong{letter-spacing:2px;font-size:19px}strong span{color:#87b7ff}
+button,select,input,textarea{border:1px solid #d7dfe9;background:white;color:inherit;font:inherit;padding:10px 14px;border-radius:6px;max-width:100%}
+button,select{cursor:pointer;font-size:14px;font-weight:600;min-height:40px}
+button:hover,select:hover{background:#edf3fe;border-color:#809bc9}
+nav button{background:transparent;border-color:#56667a}nav button:hover{background:#304563}
+.blue{background:#245ac3;color:white;border-color:#245ac3}.blue:hover{background:#1748a8}
+button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid #6596fa}
+.push{margin-left:auto}h1,h2{letter-spacing:-.03em;margin:0;line-height:1.25}h1{margin-top:32px}
+p,small{color:#52637a}p{margin:8px 0 18px}
+section,article,dialog{background:white;border:1px solid #d7dfe9;border-radius:10px;overflow:hidden}
+textarea{display:block;width:100%;resize:vertical}#story{font-size:18px;border:0;padding:18px;min-height:105px}
+section .row{border-top:1px solid #e6ebf1;padding:12px 16px}select{border:none;color:#304970}
+.tools{margin:30px 0 14px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:18px;margin-bottom:14px}
+article{display:flex;flex-direction:column;min-width:0}article .row{padding:5px 12px;justify-content:space-between}
+article button{border:0;color:#365175;font-weight:500}article b{padding:16px;flex:1;font-size:18px;overflow-wrap:anywhere;border-bottom:1px solid #e6ebf1}
+.num{letter-spacing:1px;font-size:12px;font-weight:bold;color:#455974}
+.visual{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;background:#e6eef7;gap:14px;min-height:180px;text-align:center}
+.visual span{font-size:14px;max-width:100%;overflow-wrap:anywhere}.visual i{display:block;font:46px/1.4 sans-serif}
+svg{width:100%;max-height:48vh}img{max-width:100%;max-height:42vh}
+dialog{width:min(720px,96%);color:inherit;overflow:auto;padding:22px}dialog::backdrop{background:#102039aa}
+dialog input,dialog label{display:block;width:100%;margin:10px 0}dialog .row,#preview{margin:14px 0}
+#stage h2{text-align:center;padding:20px;overflow-wrap:anywhere}#stage i{font-size:70px}
+.warn,#status,#delete{color:#944505}main{padding-bottom:32px}
+@media(max-width:640px){button{padding:9px}strong{font-size:15px}.row,nav{gap:5px}#generate{width:100%}h2{font-size:19px}#total{display:none}}
+@media print{header,section,.intro,button,small,#status{display:none}#cards{display:block}article{break-inside:avoid;margin-bottom:12px}}
+</style>
+<header><nav><strong><span>Ⅴ</span> VIHAAN</strong><button class="push" id="save">Save</button><button onclick="window.print()">Print / PDF</button></nav></header>
+<main><div class="intro"><h1>Story editor</h1><p>Enter a story or routine. Use one action per sentence for clearer scenes.</p></div>
+<section><textarea id="story" aria-label="Story" maxlength="3000">Maya throws a ball. A dog chases the ball. Maya follows the dog.</textarea>
+<div class="row"><select id="sample" aria-label="Load example"><option>Load example</option><option>Morning routine</option><option>At the park</option><option>Who follows whom?</option><option>Sharing a book</option><option>The crow and the pitcher</option></select><button class="blue push" id="generate">Create storyboard →</button></div></section>
+<div class="row tools"><h2>Storyboard</h2><small id="total"></small><button id="add" class="push">＋ Add scene</button><button id="play" class="blue">▷ Present</button></div>
+<div id="status" role="status"></div><div id="cards"></div>
+<small>Review each scene before presenting. Creating a new board replaces your edits. Save stores one board in this browser.</small></main>
+<dialog id="editor"><h2>Edit scene</h2><label>Caption<input id="caption"></label><button id="match">Match pictures to caption</button>
+<label>Symbols and labels, one per line<textarea id="symbols" rows="4"></textarea></label>
+<label>Use your own picture<input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label><button id="remove">Use symbols instead</button>
+<div id="preview"></div><div class="row"><button id="delete">Delete scene</button><button id="cancel" class="push">Cancel</button><button id="done" class="blue">Done</button></div></dialog>
+<dialog id="viewer"><div class="row"><b id="count"></b><button class="push" id="close">Close ×</button></div><div id="stage"></div><div class="row"><button id="back">← Back</button><button id="speak">Read aloud</button><button id="next" class="push blue">Next →</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const examples=['','Maya wakes up. She brushes her teeth. She eats breakfast. She packs her bag. She goes to school.',$('story').value,'A dog follows a boy. The boy follows the dog.','Maya gives Ravi a book. Ravi reads it.','A crow drinks water from a pitcher. It drops stones into the pitcher. It drinks water.']
+function vocabulary(rows){
+ const map=new Map()
+ for(const row of rows.split('|')){
+  const [symbol,...words]=row.trim().split(' ')
+  for(const w of words)map.set(w,symbol)
+ }
+ return map
+}
+const nouns=vocabulary(`👦 boy brother|👧 girl sister|🧒 kid child student|👩 mother mom woman|👨 dad father man|🧑‍🏫 teacher|👫 friends children|🐕 dog puppy|🐈 cat kitten|🐦‍⬛ crow raven|🐦 bird|🐇 rabbit bunny|🐢 turtle|🐘 elephant|🐒 monkey|🐎 horse|🐟 fish|🐄 cow|🦁 lion|🏺 pot jug pitcher|🪨 rock rocks stone stones pebble pebbles|🌳 park tree garden forest|🏠 home house|🏫 school classroom|📚 books library|📖 book story|🎒 bag backpack|✏️ pencil|🚌 bus|🚲 bike bicycle|🚗 car|🚂 train|🏥 hospital|🛏️ bed|🚪 door|🪑 chair|🛝 playground slide|⚽ ball football soccer|🏏 cricket|🧸 teddy toy|🌸 flower|🌧️ rain|☀️ sun morning|🌙 night moon|⭐ star|🌊 sea river beach|🍎 apple|🍌 banana|🍊 orange|🥛 milk|💧 water|🍞 bread toast|🥪 sandwich|🍚 rice|🥣 breakfast cereal|🍽️ lunch dinner food meal|🦷 teeth tooth|🪥 toothbrush|🧼 soap|👐 hands|👕 shirt clothes|👟 shoes|😊 happy|😢 sad|😠 angry|😴 tired|🚦 traffic|🛣️ road street|🗑️ trash garbage|🪴 plant|🎁 gift present|🌱 seed`)
+const verbs=vocabulary(`🏃 chase chases chasing chased follows following followed follow run runs running ran|🚶 walk walks walking walked go goes went going cross crosses crossing crossed|🤲 give gives giving gave passes pass passing passed shares shared share handed hands hand|🍴 eats eat eating ate has have had|🥤 drinks drink drinking drank|🧼 wash washes washing washed clean cleans cleaning cleaned|🪥 brush brushes brushing brushed|🌅 wake wakes woke waking|😴 sleep sleeps slept sleeping|🎨 draw draws drew drawing paint paints painted painting|📖 read reads reading study studies studying|✍️ write writes wrote writing|👀 see sees seeing saw look looks looked looking|🦶 kick kicks kicked kicking|🎲 play plays playing played|🛁 bath bathe bathes shower showers|👕 dress dresses wear wears wearing|🎒 pack packs packing packed|👋 wave waves greet greets|🫂 hug hugs hugged help helps helped|🎵 sing sings singing sang|💃 dance dances|🦘 jump jumps jumping jumped|💦 waters watering watered|🤲 catch catches catching caught|🤾 throws throw threw throwing|🔓 open opens opening opened|🔒 close closes closing closed|⬇️ drop drops dropping dropped put puts putting`)
+function parseStory(text){
+ const names=new Map(),parts=[]
+ let last,ambiguous=false,item,vessel,stones=false
+ const actionIn=s=>s.toLowerCase().split(/\W+/).some(w=>verbs.has(w))
+ for(const sentence of text.split(/[.!?;\n]+|,?\s+(?:and\s+)?then\s+/i)){
+  let clause=''
+  for(const part of sentence.split(/\s*,\s*(?:and\s+)?|\s+and\s+/i)){
+   if(!part.trim())continue
+   if(clause&&actionIn(clause)&&actionIn(part)){parts.push(clause);clause=''}
+   clause+=(clause?' and ':'')+part.trim()
+  }
+  if(clause)parts.push(clause)
+ }
+ return parts.map(caption=>{
+  if(/\b(no|not|never|without)\b|n['’]t\b/i.test(caption)){item=null;return {caption,tokens:[],review:true}}
+  const raw=caption.match(/[A-Za-z]+/g)||[],words=raw.map(w=>w.toLowerCase())
+  const pos=words.findIndex((w,i)=>verbs.has(w)&&!(w==='hands'&&i&&/^(my|his|her|your|the)$/.test(words[i-1])))
+  const verb=words[pos],icon=w=>nouns.get(w)||names.get(w)
+  const skip=new Set('a an the my his her our your it he she they is was were are to in on at and with by from into up first next finally then'.split(' '))
+  raw.forEach((name,i)=>{
+   const w=words[i]
+   if(/^[A-Z][a-z]+$/.test(name)&&!skip.has(w)&&!icon(w)&&!verbs.has(w)&&!(i===1&&['a','the','an'].includes(words[0])))
+    names.set(w,['🧒','👧','👦','🧑'][names.size%4])
+  })
+  const before=words.slice(0,pos<0?words.length:pos)
+  const pronoun=before.some(w=>['he','she','they','it'].includes(w))
+  let actor=pronoun?(ambiguous?null:last):before.find(icon)||before.find(w=>!skip.has(w))||last
+  const tail=pos<0?[]:words.slice(pos+1).map(w=>w==='it'&&item?item:w)
+  let targets=tail.filter(icon)
+  if(['followed','chased','hugged','helped'].includes(verb)&&tail.includes('by'))[actor,targets]=[targets[0],[actor]]
+  const items=targets.filter(w=>'book ball apple bread sandwich banana orange bag gift toy pencil milk flower water'.split(' ').includes(w))
+  item=items.length===1?items[0]:null
+  if(/^(giv|gave|pass|hand)/.test(verb)&&targets.length===2&&targets[1]===item)targets.reverse()
+  last=actor
+  ambiguous=targets.some(w=>names.has(w)||['boy','girl','dog','cat','teacher','child','father','mother'].includes(w))
+  const jar=targets.find(w=>icon(w)==='🏺')
+  if(jar&&jar!==vessel){vessel=jar;stones=false}
+  const dropping=!!jar&&targets.some(w=>icon(w)==='🪨')&&/^(throw|threw|drop|put)/.test(verb)&&tail.some(w=>['in','into'].includes(w))
+  if(dropping)stones=true
+  const tokens=[[icon(actor),actor],[verbs.get(verb),verb],...targets.map(w=>[icon(w),w])].filter(t=>t[0])
+  const review=!verb||!!actor&&!icon(actor)||pronoun&&!actor||tail.some(w=>!icon(w)&&(!skip.has(w)||w==='it'))||(!targets.length&&['🤲','👀'].includes(verbs.get(verb)))
+  return {caption,tokens,review,roles:{actor,verb,targets,vessel,dropping,stones}}
+ })
+}
+</script>
+<script>
+// Only fixed drawing primitives enter the SVG. Captions are separate text nodes.
+function illustration(s){
+ if(!s.roles||s.review)return ''
+ const {actor,verb,targets,vessel,dropping,stones}=s.roles
+ const [obj,to]=targets
+ const ink='#202d46'
+ const circle=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`
+ const path=(d,c,w=0)=>`<path d="${d}" fill="${w?'none':c}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`
+ const group=(x,y,body,scale=1)=>`<g transform="translate(${x} ${y}) scale(${scale} 1)">${body}</g>`
+ const human=name=>s.tokens.some(([icon,label])=>name===label&&['👦','👧','🧒','🧑'].includes(icon))
+ const dog=name=>['puppy','dog'].includes(name)
+ const ball=['ball','football'].includes(obj)
+ const follow=/^(chas|follow)/.test(verb),give=/^(giv|gave|pass|hand)/.test(verb),read=/^read/.test(verb),kick=/^kick/.test(verb),toss=/^(throw|threw)/.test(verb)
+ const shadow='<ellipse rx="46" ry="7" fill="#648b82" opacity=".25"/>'
+ function person(name,x,pose){
+  if(dog(name))return group(x,172,shadow+path('M-26 -30 Q-50 -28 -47 -49','#86522f',8)+
+   path('M-16 -21 l-22 17 M14 -25 l24 17','#844f30',10)+path('M-21 -26 H16','#b57a48',29)+
+   path('M-13 -23 l-8 19 M11 -24 l11 17','#cb915d',10)+circle(23,-51,21,'#c78951')+path('M27 -44 h18','#fff0d3',17)+
+   circle(50,-48,5,ink)+circle(32,-56,3,ink)+path('M13 -63 Q1 -58 5 -41','#653f2e',15)+path('M10 -34 l17 4','#254e84',6))
+  const icon=s.tokens.find(t=>t[1]===name)[0]
+  const bun=['👧','🧑'].includes(icon),shirt=bun?'#735574':icon==='🧒'?'#2753a1':'#146c77',skin=bun?'#ae613c':'#ea9c60'
+  const legs=pose==='kick'?[[-19,-6],[49,-32]]:pose==='run'?[[-39,-13],[34,-6]]:[[-14,-6],[14,-6]]
+  const arms=['give','receive'].includes(pose)?'M0 -74 L24 -59 L55 -69':pose==='read'?'M0 -72 L20 -53 L38 -62':pose==='toss'?'M0 -74 L25 -90 L43 -110':'M0 -74 L19 -57 L34 -68'
+  return group(x,172,shadow+legs.map(([a,b])=>path('M0 -43 L'+a+' '+b,ink,14)+path('M'+a+' '+b+'h8','#fff6de',10)).join('')+
+   path('M-4 -74 L-28 -57 L-38 -66',skin,10)+path('M0 -74 V-47',shirt,38)+(bun?circle(-27,-119,16,ink):'')+
+   circle(0,-113,29,ink)+circle(6,-109,25,skin)+path('M-24 -102 Q-31 -147 8 -141 Q31 -138 32 -121 Q18 -118 6 -126 Q-4 -109 -24 -102',ink)+
+   circle(-14,-105,7,skin)+circle(19,-111,3,ink)+circle(9,-102,4,'#db704e')+path('M17 -99 q5 4 9 -1',ink,2.5)+path(arms,skin,11)+circle(0,-74,10,shirt),pose==='receive'?-1:1)
+ }
+ const book='<path d="M-25 -20 Q-8 -21 0 -15 Q10 -22 25 -20 V13 Q10 11 0 17 Q-11 11 -25 13Z" fill="#fff9db" stroke="#106c65" stroke-width="4"/>'+path('M0 -14 V15','#106c65',3)
+ const football=circle(0,0,19,'white')+path('M0 -9 L9 -2 L5 8 H-5 L-9 -2Z',ink)+path('M0 -8 V-18 M-8 -2 L-17 -6 M8 -2 L17 -6 M5 7 L10 15 M-5 7 L-10 15',ink,2)
+ const tree=x=>group(x,135,path('M0 0 V-36','#96623d',7)+circle(0,-50,25,'#608787')+circle(-10,-39,19,'#7da49e'))
+ let art=circle(302,40,22,'#e7be78')+path('M35 42 H86 M44 33 H69','white',13)+path('M0 127 Q100 89 190 122 T360 102 V210 H0Z','#a5bfbf')+tree(6)+tree(351)+path('M0 145 Q180 115 360 143 V210 H0Z','#c7d8cf')
+ if(['crow','raven'].includes(actor)&&vessel&&(dropping||/^(drink|drank)/.test(verb)&&obj==='water')){
+  const water=!stones?114:dropping?99:86
+  art+=path('M269 91C333 60 326 146 273 146',' #ae6541',11)+path('M184 78H277L274 151Q274 177 256 177H221Q203 177 203 153L200 92Z','#fff5e2')+
+   path('M204 '+water+'H273V155Q273 175 255 175H221Q205 175 205 155Z','#409bd0')+
+   (stones?circle(220,163,11,'#596578')+circle(248,163,12,'#596578')+circle(231,146,10,'#596578'):'')+
+   path('M184 78H277L274 151Q274 177 256 177H221Q203 177 203 153L200 92Z','#ae6541',6)+
+   path('M97 136L93 175H108M124 133L127 175H140',ink,5)+path('M21 148L90 99Q134 41 169 49Q189 69 156 99Q140 163 85 144L28 159Z','#1a2234')+
+   path('M47 137Q118 58 144 95Q138 132 47 137','#374663')+path('M76 124L111 104M98 124L124 107','#687895',3)+
+   '<g transform="translate(170 '+(dropping?42:68)+') rotate('+(dropping?4:stones?19:39)+')">'+path('M-29 3L-31 41L10 19Z','#1a2234')+circle(0,0,29,'#1a2234')+
+   path('M22 -6Q59 -4 70 4L23 9Z','#101624')+circle(10,-6,6,'white')+circle(12,-5,3.6,ink)+'</g>'+
+   (dropping?circle(238,59,9,'#596578')+path('M238 72V90M232 84L238 90L244 84',ink,3):'')
+ }else if(human(actor)&&give&&human(to)&&(ball||obj==='book')){
+  art+=person(actor,105,'give')+person(to,255,'receive')+group(180,102,ball?football:book)+path('M154 54 H206 L196 44 M206 54 L196 64',ink,5)
+ }else if(human(actor)&&read&&obj==='book')art+=person(actor,157,'read')+group(194,103,book)
+ else if((dog(actor)||human(actor))&&targets.length===1&&(follow&&(dog(obj)||human(obj)||ball)||human(actor)&&(kick||toss)&&ball)){
+  art+=person(actor,80,follow?'run':kick?'kick':'toss')+(ball?group(257,toss?55:144,football):person(obj,255,'run'))+
+    path(ball?toss?'M179 46 Q205 36 225 45 M214 53 L225 45 L217 33':'M172 141 H219 L209 131 M219 141 L209 151':'M141 111 H188 L178 101 M188 111 L178 121',ink,4)
+ }else return ''
+ return '<svg viewBox="0 0 360 210" role="img">'+art+'</svg>'
+}
+function el(tag,text='',cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
+}
+function button(text,fn,disabled=false){
+ const b=el('button',text);b.onclick=fn;b.disabled=disabled;return b
+}
+function visual(s){
+ const panel=el('div','','visual')
+ const art=illustration(s)
+ if(s.picture){
+  const img=el('img');img.src=s.picture;img.alt=s.caption;panel.append(img)
+ }else if(art){panel.innerHTML=art;panel.firstChild.setAttribute('aria-label',s.caption)}
+ else for(const [icon,label] of s.tokens){
+  const token=el('span');token.append(el('i',icon),el('div',label));panel.append(token)
+ }
+ if(!panel.childElementCount)panel.append('Add a picture')
+ return panel
+}
+let board=[],index=0,matched,picture
+function render(){
+ $('cards').replaceChildren()
+ const pending=board.filter(s=>s.review).length
+ $('status').textContent=pending?'Check the flagged scenes before presenting. Edit the pictures and choose Done.':''
+ $('play').disabled=!!pending||!board.length
+ $('total').textContent=board.length+(board.length===1?' scene':' scenes')
+ board.forEach((s,i)=>{
+  const card=el('article'),top=el('div','','row'),bottom=el('div','','row')
+  top.append(el('span','SCENE '+String(i+1).padStart(2,'0'),'num'))
+  if(s.review)top.append(el('span','Check meaning','warn'))
+  top.append(button('Edit',()=>edit(i)))
+  const move=d=>{board.splice(i+d,0,...board.splice(i,1));render()}
+  bottom.append(button('← Earlier',()=>move(-1),!i),button('Later →',()=>move(1),i===board.length-1))
+  card.append(top,visual(s),el('b',s.caption),bottom)
+  $('cards').append(card)
+ })
+}
+function create(){
+ const result=parseStory($('story').value)
+ if(!result.length){$('status').textContent='Enter a sentence first.';return}
+ board=result;render()
+}
+$('generate').onclick=create
+$('sample').onchange=e=>{if(e.target.selectedIndex){$('story').value=examples[e.target.selectedIndex];e.target.selectedIndex=0;create()}}
+$('save').onclick=()=>{
+ try{localStorage.setItem('vihaan-v2',JSON.stringify({story:$('story').value,board}));$('status').textContent='Saved on this device.'}
+ catch{$('status').textContent='Storage unavailable. Try smaller pictures or print to PDF.'}
+}
+function draft(){
+ const caption=$('caption').value.trim()
+ const tokens=$('symbols').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+  const [icon,...words]=l.split(/\s+/);return [icon,words.join(' ')]
+ })
+ const roles=matched?.caption===caption&&JSON.stringify(tokens)===JSON.stringify(matched.tokens)?matched.roles:null
+ return {caption,tokens,roles,picture}
+}
+function preview(){$('preview').replaceChildren(visual(draft()))}
+function fill(s){
+ matched=s;picture=s.picture||'';$('symbols').value=s.tokens.map(t=>t.join(' ')).join('\n');preview()
+}
+function edit(i){
+ index=i
+ const s=board[i]||{caption:'',tokens:[]}
+ $('caption').value=s.caption;$('photo').value='';$('delete').hidden=!board[i]
+ fill(s);$('editor').showModal()
+}
+$('add').onclick=()=>edit(board.length)
+$('symbols').oninput=$('caption').oninput=preview
+$('match').onclick=()=>{
+ if(!$('caption').value.trim())return
+ fill(parseStory([...board.slice(0,index).map(s=>s.caption),$('caption').value].join('\n')).at(-1)||{tokens:[]})
+}
+$('photo').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ $('done').disabled=true
+ try{
+  const image=await createImageBitmap(file),canvas=el('canvas'),scale=Math.min(1,900/Math.max(image.width,image.height))
+  canvas.width=image.width*scale;canvas.height=image.height*scale
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
+  picture=canvas.toDataURL('image/jpeg',.85);image.close();preview()
+ }catch{alert('Choose a valid image.')}finally{$('done').disabled=false}
+}
+$('remove').onclick=()=>{picture='';matched=null;$('photo').value='';preview()}
+$('delete').onclick=()=>{board.splice(index,1);$('editor').close();render()}
+$('cancel').onclick=()=>$('editor').close()
+$('done').onclick=()=>{
+ const s=draft()
+ if(!s.caption||!s.picture&&!s.tokens.length){alert('Add a caption and at least one picture.');return}
+ board[index]=s;$('editor').close();render()
+}
+function show(i){
+ window.speechSynthesis?.cancel();index=i
+ $('count').textContent='Scene '+(i+1)+' of '+board.length
+ $('stage').replaceChildren(visual(board[i]),el('h2',board[i].caption))
+ $('back').disabled=!i;$('next').textContent=i===board.length-1?'Replay':'Next →'
+}
+$('play').onclick=()=>{show(0);$('viewer').showModal()}
+$('next').onclick=()=>show((index+1)%board.length)
+$('back').onclick=()=>show(index-1)
+$('close').onclick=()=>$('viewer').close()
+$('viewer').onclose=()=>window.speechSynthesis?.cancel()
+$('speak').disabled=!window.speechSynthesis
+$('speak').onclick=()=>{
+ speechSynthesis.cancel()
+ const utterance=new SpeechSynthesisUtterance(board[index].caption)
+ utterance.rate=.85;utterance.lang='en-US'
+ utterance.onerror=()=>{$('count').textContent='Speech unavailable on this device'}
+ speechSynthesis.speak(utterance)
+}
+try{
+ const saved=JSON.parse(localStorage.getItem('vihaan-v2'))
+ if(saved){board=saved.board;$('story').value=saved.story;render()}else create()
+}catch{create()}
+</script></html>
